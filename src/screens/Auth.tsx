@@ -98,6 +98,9 @@ export function AuthForm({
         return;
       }
 
+      if (isBusiness&&!companyName.trim()) throw new Error("Введите название компании.");
+      if (phone.trim()&&!/^[+() 0-9-]+$/.test(phone.trim())) throw new Error("Проверьте номер телефона.");
+      if (phone.trim()&&!/^[0-9]{7,15}$/.test(phone.replace(/[^0-9]/g,""))) throw new Error("Проверьте номер телефона.");
       if (!fullName.trim()) throw new Error("Введите имя.");
       if (password.length < 6) throw new Error("Пароль должен быть не короче 6 символов.");
 

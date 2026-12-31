@@ -132,7 +132,7 @@ export default function HomeView({
         <Stat title="Доходы" value={totalIncome} format={compact} icon={<TrendingUp size={18} />} tone="lime" />
         <Stat title="Расходы" value={totalExpense} format={compact} icon={<TrendingDown size={18} />} tone="pink" />
         <Stat
-          title="Прибыль"
+          title="Денежный поток"
           value={netProfit}
           format={compact}
           icon={<Wallet size={18} />}

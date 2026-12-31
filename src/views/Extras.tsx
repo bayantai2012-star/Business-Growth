@@ -65,10 +65,10 @@ export function AnalyticsView({ clients, transactions, campaigns }: { clients: C
       title: "Финансы",
       text:
         income === 0
-          ? "Проведите первые покупки — здесь появится оценка прибыльности."
+          ? "После первой продажи здесь появится денежный поток."
           : expense > income
           ? "Расходы выше доходов. Посмотрите крупнейшие статьи затрат ниже."
-          : `Прибыль ${money(income - expense)}. Можно выделить около 10% на маркетинг.`,
+          : `Денежный поток · ${money(income - expense)}`,
     },
     {
       title: "Акции",

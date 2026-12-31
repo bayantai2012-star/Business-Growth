@@ -1,3 +1,7 @@
+# Business Growth 3.1
+
+Актуальные инструкции, примеры продаж и ограничения версии приведены в [PROGRESS.md](PROGRESS.md). Сведения о базовой версии ниже сохранены для справки.
+
 # BusinessGrowth
 
 A loyalty program and lightweight CRM for small businesses — coffee shops, salons, retail stores and gyms.

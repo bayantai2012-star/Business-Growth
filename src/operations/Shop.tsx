@@ -1,6 +1,7 @@
-import { Scanner, Import } from "./Tools";
-import React, { useState, useRef } from "react";
-import { money, clientCode } from "../utils";
+import { Register } from "./Checkout";
+import { Import } from "./Tools";
+import React, { useState } from "react";
+import { money } from "../utils";
 import { tr } from "../i18n";
 import {
   Btn,
@@ -9,7 +10,6 @@ import {
   Form,
   Line,
   Workspace,
-  Desk,
   Calendar,
   Receipts,
   defaults,
@@ -22,236 +22,6 @@ import {
   useDesk,
   Row,
 } from "./core";
-
-function Register({
-  d,
-  w,
-  branch,
-  customer,
-}: {
-  d: Desk;
-  w: Workspace;
-  branch: string;
-  customer: string;
-}) {
-  const [cart, put] = useState<Record<string, number>>({}),
-    [cid, set] = useState(customer),
-    [q, search] = useState(""),
-    [find, lookup] = useState("");
-  const [used, use] = useState(""),
-    [promo, offer] = useState(""),
-    [method, pay] = useState("card"),
-    id = useRef("");
-  const people = w.customers || [],
-    person = people.find((c) => c.id === cid),
-    cfg = w.settings || defaults;
-  const goods = (w.products || []).filter(
-    (x) => !x.archived && (x.branch || "") === branch,
-  );
-  const basket = goods.filter((x) => cart[x.id] > 0),
-    gross = cash(basket.reduce((s, x) => s + x.price * cart[x.id], 0)),
-    due = cash(gross - Number(used));
-  const limit = Math.min(
-    person?.balance || 0,
-    cash((gross * cfg.cap) / 100),
-    Math.max(0, gross - 0.01),
-  );
-  function change(key: string, qty: number) {
-    id.current = "";
-    put({ ...cart, [key]: qty });
-  }
-  async function submit() {
-    const order = {
-      expected: gross,
-      branch: branch || null,
-      client: cid || null,
-      use: Number(used),
-      code: cid ? promo : "",
-      payment: method,
-      items: basket.map((x) => ({ id: x.id, qty: cart[x.id] })),
-    };
-    if (!id.current) id.current = crypto.randomUUID();
-    if (await d.run("sale", { ...order, id: id.current })) {
-      put({});
-      use("");
-      offer("");
-      set("");
-      lookup("");
-      search("");
-      id.current = "";
-    }
-  }
-  return (
-    <>
-      <Panel title="Новая продажа">
-        <Field
-          label="Поиск по названию или артикулу"
-          value={q}
-          set={search}
-          optional
-        />
-        {!goods.length && (
-          <p className="muted">Сначала добавьте позицию в разделе «Каталог».</p>
-        )}
-        {goods
-          .filter(
-            (x) =>
-              cart[x.id] ||
-              [x.name, x.sku].join(" ").toLowerCase().includes(q.toLowerCase()),
-          )
-          .map((x) => (
-            <Line
-              key={x.id}
-              name={x.name}
-              hint={
-                money(x.price) +
-                (x.stock === null ? "" : " · " + x.stock + " " + tr("шт."))
-              }
-            >
-              {cart[x.id] > 0 && (
-                <>
-                  <Btn
-                    disabled={d.busy}
-                    click={() => change(x.id, cart[x.id] - 1)}
-                  >
-                    −
-                  </Btn>
-                  <b>{cart[x.id]}</b>
-                </>
-              )}
-              <Btn
-                primary
-                disabled={
-                  d.busy || (x.stock !== null && (cart[x.id] || 0) >= x.stock)
-                }
-                click={() => change(x.id, (cart[x.id] || 0) + 1)}
-              >
-                +
-              </Btn>
-            </Line>
-          ))}
-      </Panel>
-      <Panel title="Расчёт">
-        <Scanner
-          accept={(v) => {
-            lookup(v);
-            use("");
-            id.current = "";
-            const hits = people.filter(
-              (c) => clientCode(c.id) === v.toUpperCase(),
-            );
-            set(hits.length === 1 ? hits[0].id : "");
-          }}
-        />
-        <Field
-          label="Код или имя клиента"
-          value={find}
-          optional
-          set={(v) => {
-            lookup(v);
-            set("");
-            use("");
-            id.current = "";
-            const hits = people.filter(
-              (c) => clientCode(c.id) === v.toUpperCase().replace("#", ""),
-            );
-            if (hits.length === 1) set(hits[0].id);
-          }}
-        />
-        <Field
-          label="Клиент"
-          value={cid}
-          set={(v) => {
-            set(v);
-            use("");
-            id.current = "";
-          }}
-          optional
-          options={[
-            ["", "Без карты"],
-            ...people
-              .filter(
-                (c) =>
-                  c.id === cid ||
-                  code(c).toLowerCase().includes(find.toLowerCase()),
-              )
-              .map((c): [string, string] => [c.id, code(c)]),
-          ]}
-        />
-        {person && (
-          <>
-            <Field
-              label="Списать бонусы"
-              value={used}
-              min={0}
-              max={limit}
-              type="number"
-              optional
-              set={(v) => {
-                use(v);
-                id.current = "";
-              }}
-            />
-            <p className="muted">
-              {tr("Доступно")} · {money(limit)}
-            </p>
-            {person.linked && Number(used) > 0 && (
-              <p className="muted">
-                Покупатель подтверждает сумму в своём кабинете. Разрешение
-                действует 3 минуты.
-              </p>
-            )}
-            <Field
-              label="Промокод"
-              optional
-              value={promo}
-              set={(v) => {
-                offer(v);
-                id.current = "";
-              }}
-            />
-          </>
-        )}
-        <Field
-          label="Способ оплаты"
-          value={method}
-          set={(v) => {
-            pay(v);
-            id.current = "";
-          }}
-          options={[
-            ["card", "Карта"],
-            ["cash", "Наличные"],
-            ["qr", "QR"],
-          ]}
-        />
-        <Line name="Итого">{money(gross)}</Line>
-        <Line name="Кэшбэк">
-          {money(person && due >= cfg.min_bill ? (due * w.rate) / 100 : 0)}
-        </Line>
-        <Line name="К оплате">
-          <b>{money(due)}</b>
-        </Line>
-        <Btn
-          primary
-          disabled={
-            d.busy ||
-            !basket.length ||
-            Number(used) < 0 ||
-            Number(used) > limit ||
-            due <= 0 ||
-            (!!cid && !person) ||
-            (!!find && !cid)
-          }
-          click={submit}
-        >
-          Записать продажу
-        </Btn>
-        {d.feedback}
-      </Panel>
-    </>
-  );
-}
 
 function Reports({ w, branch }: { w: Workspace; branch: string }) {
   const [from, start] = useState(nowDay().slice(0, 7) + "-01"),
@@ -345,7 +115,15 @@ function Reports({ w, branch }: { w: Workspace; branch: string }) {
           <Field type="date" label="С" value={from} set={start} />
           <Field type="date" label="По" value={to} set={end} />
         </div>
-        {(!from || !to || from > to) && <p className="neg">Проверьте даты</p>}
+        {(!from || !to || from > to) && (
+          <p className="neg">
+            {tr(
+              !from || !to
+                ? "Укажите обе даты отчёта."
+                : "Начало периода не может быть позже конца.",
+            )}
+          </p>
+        )}
         <Line name="Выручка" hint={tr("Чеков") + " · " + rows.length}>
           {money(revenue)}
         </Line>
@@ -422,12 +200,16 @@ function Reports({ w, branch }: { w: Workspace; branch: string }) {
 }
 export function Shop({
   shop,
+  section = "register",
+  onOffer,
   after,
   customer = "",
   initial = "Касса",
   service = false,
 }: {
   shop: string;
+  section?: string;
+  onOffer?: (id: string) => void;
   after?: () => Promise<void>;
   customer?: string;
   initial?: string;
@@ -439,7 +221,9 @@ export function Shop({
     [loc, branch] = useState(""),
     [cid, set] = useState(customer),
     [selected, pick] = useState(""),
-    [segment, group] = useState("lost");
+    [segment, group] = useState(
+      customer && section === "campaigns" ? "one" : "lost",
+    );
   if (!w)
     return (
       <div className="page">
@@ -450,17 +234,29 @@ export function Shop({
   const owner = w.role === "owner",
     manager = owner || w.role === "manager",
     analyst = w.role === "analyst";
-  const tabs = analyst
-    ? ["Отчёт", "Чеки"]
-    : [
-        "Касса",
-        "Чеки",
-        ...(manager
-          ? ["Каталог", "Склад", "Карточки", "Предложения", "Отчёт"]
-          : []),
-        "Записи",
-        ...(owner ? ["Условия", "Филиалы", "Сотрудники", "Журнал"] : []),
-      ];
+  const views: Record<string, string[]> = {
+    register: ["Касса", "Чеки", "Каталог"],
+    stock: ["Склад"],
+    bookings: ["Записи"],
+    analytics: ["Отчёт"],
+    clients: ["Карточки"],
+    campaigns: ["Предложения"],
+    profile: ["Условия", "Филиалы", "Сотрудники", "Смены", "Журнал"],
+  };
+  const tabs = owner
+    ? views[section] || views.register
+    : analyst
+      ? ["Отчёт", "Чеки"]
+      : [
+          "Касса",
+          "Чеки",
+          "Смены",
+          "Записи",
+          ...(manager
+            ? ["Каталог", "Склад", "Карточки", "Предложения", "Отчёт"]
+            : []),
+        ];
+  const activeShift = w.shifts?.find((h) => h.staff === w.viewer && !h.ended);
   const page = tabs.includes(view) ? view : tabs[0];
   const people = w.customers || [],
     goods = (w.products || []).filter((x) => (x.branch || "") === loc),
@@ -476,17 +272,28 @@ export function Shop({
   const active = goods.filter((x) => !x.archived && x.stock !== null);
   return (
     <div className="page">
-      <div className="chips">
-        {tabs.map((x) => (
-          <button
-            key={x}
-            className={page === x ? "chip active" : "chip"}
-            onClick={() => tab(x)}
-          >
-            {x}
-          </button>
-        ))}
-      </div>
+      {tabs.length > 3 ? (
+        <Field
+          label="Раздел"
+          value={page}
+          set={tab}
+          options={tabs.map((t) => [t, t])}
+        />
+      ) : (
+        tabs.length > 1 && (
+          <div className="chips">
+            {tabs.map((x) => (
+              <button
+                key={x}
+                className={page === x ? "chip active" : "chip"}
+                onClick={() => tab(x)}
+              >
+                {x}
+              </button>
+            ))}
+          </div>
+        )
+      )}
       <Panel title={w.company} action={<Btn click={d.reload}>Обновить</Btn>}>
         {!!w.branches?.length &&
           ["Касса", "Каталог", "Склад", "Чеки", "Отчёт"].includes(page) && (
@@ -509,10 +316,18 @@ export function Shop({
               ]}
             />
           )}
-        {page !== "Касса" && d.feedback}
+        {page !== "Записи" && d.feedback}
       </Panel>
       {page === "Касса" && (
-        <Register key={loc} w={w} d={d} branch={loc} customer={customer} />
+        <Register
+          shop={shop}
+          catalog={() => tab("Каталог")}
+          key={loc}
+          w={w}
+          d={d}
+          branch={loc}
+          customer={customer}
+        />
       )}
       {page === "Чеки" && (
         <Panel title="Чеки">
@@ -646,6 +461,10 @@ export function Shop({
             <Line key={c.id} name={c.name} hint={c.last}>
               <Btn
                 click={() => {
+                  if (onOffer && owner) {
+                    onOffer(c.id);
+                    return;
+                  }
                   set(c.id);
                   group("one");
                   tab("Предложения");
@@ -687,13 +506,15 @@ export function Shop({
               />
             )}
             <p className="muted">
-              Код отмечает участие в акции. Скидка автоматически не применяется.
+              Скидка применяется до списания бонусов. Укажите 0 для акции без
+              скидки.
             </p>
             <Form
               busy={d.busy}
               fields={[
                 ["name", "Условия акции"],
                 ["code", "Промокод"],
+                ["discount", "Скидка, %", "number", "0"],
                 ["ends", "Действует до", "date"],
                 ["budget", "Бюджет, ₸", "number", "0"],
               ]}
@@ -776,6 +597,41 @@ export function Shop({
           />
           {w.branches?.map((b) => (
             <Line key={b.id} name={b.name} />
+          ))}
+        </Panel>
+      )}
+      {page === "Смены" && (
+        <Panel title="Смены">
+          <Btn
+            primary
+            disabled={d.busy}
+            click={() => d.run(activeShift ? "end_shift" : "open_shift")}
+          >
+            {activeShift ? "Закрыть смену" : "Открыть смену"}
+          </Btn>
+          {w.shifts?.map((h) => (
+            <Line
+              key={h.id}
+              name={
+                h.staff === w.viewer
+                  ? tr("Моя смена")
+                  : w.team?.find((t) => t.member === h.staff)?.name || "—"
+              }
+              hint={
+                date(h.started) +
+                " — " +
+                (h.ended ? date(h.ended) : "…") +
+                " · " +
+                Math.floor(
+                  (Date.parse(h.ended) || Date.now()) / 60000 -
+                    Date.parse(h.started) / 60000,
+                ) +
+                " " +
+                tr("мин")
+              }
+            >
+              {h.sales} · {money(h.turnover)}
+            </Line>
           ))}
         </Panel>
       )}

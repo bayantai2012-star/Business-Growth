@@ -1,6 +1,6 @@
 {
   "name": "business-growth",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": true,
   "main": "src/index.tsx",
   "dependencies": {

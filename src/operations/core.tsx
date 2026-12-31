@@ -25,6 +25,7 @@ export type Product = {
   archived: boolean;
 };
 export type Receipt = {
+  savings?: number;
   id: string;
   client: string;
   branch: string;
@@ -48,6 +49,8 @@ export type Customer = {
   linked: boolean;
 };
 export type Workspace = {
+  viewer: string;
+  shifts: Row[];
   role: string;
   company: string;
   rate: number;
@@ -81,7 +84,7 @@ export const sum = (
 ) => cash(rows.reduce((s, r) => s + r[key], 0));
 export const defaults = { min_bill: 0, cap: 50, vip: 6, dormant: 30, goal: 0 };
 export async function invoke(op: string, p: Row = {}) {
-  const { data, error } = await supabase.rpc("bg3", { op, p });
+  const { data, error } = await supabase.rpc("bg31", { op, p });
   if (error) throw error;
   return data;
 }
@@ -115,7 +118,7 @@ export function useDesk(
       if (!document.hidden) reload();
     };
     window.addEventListener("focus", focus);
-    const timer = setInterval(focus, 60000);
+    const timer = setInterval(focus, 30000);
     return () => {
       seq.current++;
       window.removeEventListener("focus", focus);
@@ -145,13 +148,15 @@ export function useDesk(
     } catch (e) {
       const m = errorText(e);
       fail(
-        m.includes("no rows")
-          ? "Запись не найдена. Проверьте данные и обновите страницу."
-          : m.includes("duplicate key")
-            ? "Такая запись уже существует"
-            : m.includes("check constraint")
-              ? "Проверьте значения полей"
-              : m,
+        m.includes("no rows") && op === "team"
+          ? "Укажите почту подтверждённого аккаунта покупателя"
+          : m.includes("no rows")
+            ? "Запись не найдена. Проверьте данные и обновите страницу."
+            : m.includes("duplicate key")
+              ? "Такая запись уже существует"
+              : m.includes("check constraint")
+                ? "Проверьте значения полей"
+                : m,
       );
       return false;
     } finally {
@@ -161,6 +166,7 @@ export function useDesk(
   };
   return {
     data,
+    after,
     busy,
     reload,
     run,
@@ -168,7 +174,7 @@ export function useDesk(
       <>
         {failure && (
           <p role="alert" className="neg">
-            {failure}
+            {tr(failure)}
           </p>
         )}
         {message && (
@@ -329,6 +335,8 @@ export function Form({
           set={(v) => set({ ...values, [key]: v })}
           type={typeof type === "string" ? type : "text"}
           options={Array.isArray(type) ? type : undefined}
+          min={key === "discount" ? 0 : undefined}
+          max={key === "discount" ? 99 : undefined}
           optional={optional}
         />
       ))}
@@ -382,6 +390,7 @@ export function Receipts({
               {money(i.qty * i.price)}
             </Line>
           ))}
+          {!!r.savings && <Line name="Скидка">{money(r.savings)}</Line>}
           <Line name="Списано">{money(r.used)}</Line>
           <Line name="Начислено">{money(r.earned)}</Line>
           <Line name={r.voided ? "Возврат" : "Оплачено"} hint={r.payment}>
@@ -425,6 +434,46 @@ export function Calendar({
   shop?: string;
 }) {
   const [id, set] = useState("");
+  const [name, title] = useState(""),
+    [specialist, who] = useState(""),
+    [when, change] = useState(() =>
+      day(new Date(Date.now() + 86400000).toISOString()),
+    ),
+    [time, at] = useState("10:00"),
+    [minutes, duration] = useState("30"),
+    [warn, show] = useState("");
+  async function book() {
+    const start = when + "T" + time + "+05:00",
+      t = Date.parse(start),
+      end = new Date();
+    end.setUTCFullYear(end.getUTCFullYear() + 1);
+    const problem = !name.trim()
+      ? "Введите название услуги"
+      : !Number.isFinite(t)
+        ? "Выберите дату и время"
+        : t <= Date.now()
+          ? "Выберите будущее время по Алматы"
+          : t > end.getTime()
+            ? "Выберите дату в пределах года"
+            : !/^\d{1,3}$/.test(minutes) || +minutes < 5 || +minutes > 480
+              ? "Укажите от 5 до 480 минут"
+              : "";
+    show(problem);
+    if (problem) return;
+    if (
+      await d.run("book", {
+        name: name.trim(),
+        specialist: specialist.trim(),
+        minutes,
+        start,
+        ...(shop ? { shop } : {}),
+        client: member || id || null,
+      })
+    ) {
+      title("");
+      set("");
+    }
+  }
   return (
     <Panel title="Записи">
       {!member && (
@@ -439,24 +488,34 @@ export function Calendar({
           ]}
         />
       )}
-      <Form
-        fields={[
-          ["name", "Услуга"],
-          ["specialist", "Специалист", "text", "", true],
-          ["start", "Дата и время (Алматы)", "datetime-local"],
-          ["minutes", "Длительность, мин", "number", "30"],
-        ]}
-        label="Записать"
-        busy={d.busy}
-        submit={(p) =>
-          d.run("book", {
-            ...p,
-            ...(shop ? { shop } : {}),
-            start: p.start + "+05:00",
-            client: member || id || null,
-          })
-        }
+      <p className="muted">
+        Например, стрижка завтра в 10:00. Укажите время по Алматы. Имя мастера
+        можно пропустить.
+      </p>
+      <Field label="Услуга" value={name} set={title} />
+      <Field label="Специалист" optional value={specialist} set={who} />
+      <div className="form-row">
+        <Field label="Дата" type="date" value={when} set={change} />
+        <Field label="Время (Алматы)" type="time" value={time} set={at} />
+      </div>
+      <Field
+        label="Длительность, мин"
+        type="number"
+        value={minutes}
+        set={duration}
+        min={5}
+        max={480}
       />
+      <Btn primary disabled={d.busy} click={book}>
+        Записать
+      </Btn>
+      {warn ? (
+        <p className="neg" role="alert">
+          {tr(warn)}
+        </p>
+      ) : (
+        d.feedback
+      )}
       {rows
         .filter((x) => x.status === "booked")
         .map((x) => (

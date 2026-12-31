@@ -1,3 +1,5 @@
+import { Training } from "./Training";
+import { Requests } from "./Checkout";
 import React, { useState } from "react";
 import {
   useDesk,
@@ -19,9 +21,13 @@ import { tr } from "../i18n";
 
 export function PortalTools({
   cards,
+  viewer,
+  onRequest,
   refresh,
 }: {
   cards: Row[];
+  viewer: string;
+  onRequest: () => void;
   refresh: () => Promise<void>;
 }) {
   const d = useDesk("inbox", undefined, refresh),
@@ -29,13 +35,17 @@ export function PortalTools({
     [choice, pick] = useState("");
   const card = cards.find((x) => x.id === choice) || cards[0],
     data = d.data;
-  const approval = data?.approvals?.find((a: Row) => a.client === card?.id);
+  const sync = React.useCallback(async () => {
+    await Promise.all([refresh(), d.reload()]);
+  }, [refresh, d.reload]);
   return (
     <>
-      <div className="chips">
+      <Requests onRequest={onRequest} refresh={sync} />
+      <div className="chips" style={{ flexWrap: "wrap" }}>
+        <Training id={viewer} role="buyer" />
         {[
           ...(cards.length
-            ? ["Мои чеки", "Подтвердить списание", "Записи"]
+            ? ["Мои чеки", "Бонусы", "Предложения", "Записи"]
             : []),
           "Поддержка",
         ].map((t) => (
@@ -59,11 +69,14 @@ export function PortalTools({
       </div>
       {tab && (
         <div className="page">
-          {d.feedback}
+          {tab !== "Записи" && d.feedback}
           {tab === "Поддержка" ? (
             <Support d={d} />
           ) : data?.jobs?.some((j: Row) => j.shop === tab) ? (
-            <Shop key={tab} shop={tab} after={refresh} />
+            <>
+              <Training key={tab} id={viewer + tab} role="staff" />
+              <Shop key={tab} shop={tab} after={refresh} />
+            </>
           ) : (
             card && (
               <>
@@ -74,54 +87,55 @@ export function PortalTools({
                     label="Компания"
                     options={cards.map((x) => [x.id, x.company_name])}
                   />
-                  {tab === "Мои чеки" && (
+                  {tab === "Предложения" && (
                     <>
+                      {!(data?.offers || []).some(
+                        (o: Row) => o.shop === card.company_id,
+                      ) && <p>Пока нет предложений</p>}
                       {data?.offers
                         ?.filter((o: Row) => o.shop === card.company_id)
                         .map((o: Row) => (
                           <Line key={o.id} name={o.title} hint={o.ends}>
-                            {o.code}
+                            {o.code}{" "}
+                            {o.discount > 0 ? "−" + o.discount + "%" : ""}
                           </Line>
                         ))}
-                      <Receipts
-                        rows={(data?.receipts || []).filter(
-                          (r: Row) => r.client === card.id,
-                        )}
-                      />
                     </>
                   )}
-                  {tab === "Подтвердить списание" && (
+                  {tab === "Мои чеки" && (
+                    <Receipts
+                      rows={(data?.receipts || []).filter(
+                        (r: Row) => r.client === card.id,
+                      )}
+                    />
+                  )}
+                  {tab === "Бонусы" && (
                     <>
                       <Line
                         name={card.company_name}
-                        hint="Разрешение на одну покупку действует 3 минуты"
+                        hint="Бонусы действуют только в этой компании"
                       >
                         {money(card.bonuses_balance)}
                       </Line>
-                      {approval ? (
-                        <Line
-                          name={money(approval.amount)}
-                          hint={date(approval.expires)}
-                        >
-                          <Btn
-                            click={() =>
-                              d.run("approve", { client: card.id, use: 0 })
+                      <p className="muted">
+                        Сумму вводит кассир. Подтвердите запрос в кабинете в
+                        течение трёх минут.
+                      </p>
+                      {data?.receipts
+                        ?.filter((r: Row) => r.client === card.id)
+                        .map((r: Row) => (
+                          <Line
+                            key={r.id}
+                            name={date(r.at)}
+                            hint={
+                              r.voided ? tr("Возврат") : "#" + r.id.slice(0, 8)
                             }
                           >
-                            Отозвать
-                          </Btn>
-                        </Line>
-                      ) : (
-                        <Form
-                          key={card.id}
-                          busy={d.busy}
-                          label="Подтвердить"
-                          fields={[["use", "Сумма бонусов, ₸", "number"]]}
-                          submit={(p) =>
-                            d.run("approve", { ...p, client: card.id })
-                          }
-                        />
-                      )}
+                            {r.voided
+                              ? "0"
+                              : "+" + money(r.earned) + " / −" + money(r.used)}
+                          </Line>
+                        ))}
                     </>
                   )}
                 </Panel>
@@ -166,6 +180,12 @@ export function AdminTools() {
         <>
           <Line name="Чеков">{d.data?.count}</Line>
           <Line name="Возвраты">{d.data?.refunds}</Line>
+          <h3>Регистрации по дням</h3>
+          {d.data?.daily?.map((r: Row) => (
+            <Line key={r.day} name={r.day}>
+              {r.registrations}
+            </Line>
+          ))}
           {d.data?.tickets?.map((t: Ticket) => (
             <div key={t.id}>
               <Line name={t.body} hint={date(t.at)} />

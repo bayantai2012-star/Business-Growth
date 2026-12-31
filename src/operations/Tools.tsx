@@ -33,6 +33,11 @@ export function Scanner({ accept }: { accept: (code: string) => void }) {
           try {
             const codes = await detector.detect(v);
             const code = codes[0]?.rawValue;
+            if (alive && code && !/^[A-F0-9]{6}$/i.test(code)) {
+              fail(true);
+              stream?.getTracks().forEach((t) => t.stop());
+              return;
+            }
             if (alive && code && /^[A-F0-9]{6}$/i.test(code)) {
               done.current(code);
               show(false);
@@ -66,7 +71,10 @@ export function Scanner({ accept }: { accept: (code: string) => void }) {
       {open && (
         <Modal title="Код клиента" onClose={() => show(false)}>
           {failed ? (
-            <p>Камера недоступна. Введите код клиента вручную.</p>
+            <p>
+              Не удалось считать карту. Закройте окно и введите шестизначный код
+              покупателя.
+            </p>
           ) : (
             <video ref={video} muted playsInline width="100%" />
           )}

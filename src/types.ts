@@ -81,7 +81,7 @@ export interface BusinessNotification {
 }
 
 export type Page =
-  | "register"
+  | "register" | "stock" | "bookings"
   | "dashboard"
   | "clients"
   | "finances"
