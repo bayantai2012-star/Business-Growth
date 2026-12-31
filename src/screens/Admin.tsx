@@ -1,3 +1,4 @@
+import {AdminTools} from "../operations/Portal";
 import React, { useCallback, useEffect, useState } from "react";
 import { Building2, Coins, Gift, Link2, LogOut, RefreshCw, Search, ShieldCheck, Trash2, Users } from "lucide-react";
 import { supabase } from "../supabaseClient";
@@ -289,6 +290,7 @@ export default function AdminPanel({
             </div>
           )}
         </div>
+      <AdminTools/>
       </main>
     </div>
   );

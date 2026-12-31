@@ -159,7 +159,7 @@ function CampaignModal({ reach, onClose, onSubmit }: { reach: number; onClose: (
           e.preventDefault();
           if (endDate < startDate) return setError("Дата окончания раньше даты начала.");
           setSaving(true);
-          await onSubmit({
+          try { await onSubmit({
             name: name.trim(),
             description: description.trim(),
             startDate,
@@ -168,8 +168,7 @@ function CampaignModal({ reach, onClose, onSubmit }: { reach: number; onClose: (
             expectedRevenue: Number(expectedRevenue) || 0,
             status: "Активна",
           });
-          setSaving(false);
-          onClose();
+          onClose(); } catch { /* notice is displayed by App */ } finally {setSaving(false);}
         }}
       >
         <Input label="Название" value={name} onChange={setName} placeholder="−20% по будням" />

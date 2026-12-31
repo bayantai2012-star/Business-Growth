@@ -101,9 +101,8 @@ function TransactionModal({ onClose, onSubmit }: { onClose: () => void; onSubmit
           const value = Number(amount.replace(",", "."));
           if (!value || value <= 0) return;
           setSaving(true);
-          await onSubmit({ type, amount: value, category, date, description: description.trim() });
-          setSaving(false);
-          onClose();
+          try { await onSubmit({ type, amount: value, category, date, description: description.trim() });
+          onClose(); } catch { /* notice is displayed by App */ } finally {setSaving(false);}
         }}
       >
         <Segmented

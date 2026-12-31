@@ -156,7 +156,7 @@ export default function App() {
       if (pending) {
         if (p.role === "client") {
           const { data: joined, error: joinError } = await supabase.rpc("join_company", { p_qr_token: pending });
-          if (joinError) setNotice({ kind: "error", text: errorText(joinError) });
+          if (joinError) {setNotice({kind:"error",text:errorText(joinError)}); if(!joinError.code){setProfileLoading(false);return;}}
           else if (joined?.already) setNotice({ kind: "success", text: `Вы уже участник «${joined.company_name}»` });
           else if (joined) setNotice({ kind: "success", text: `Готово! Вы в программе «${joined.company_name}»` });
           setPortalVersion((v) => v + 1);
@@ -258,7 +258,7 @@ export default function App() {
       .insert({ company_id: business.id, ...d })
       .select()
       .single();
-    if (error) return fail(error);
+    if (error) {fail(error); throw error;}
     setTransactions((prev) => [mapTransaction(data), ...prev]);
     ok(d.type === "income" ? "Доход добавлен" : "Расход добавлен");
   }
@@ -286,7 +286,7 @@ export default function App() {
       })
       .select()
       .single();
-    if (error) return fail(error);
+    if (error) {fail(error); throw error;}
     setCampaigns((prev) => [mapCampaign(data), ...prev]);
     const reach = clients.filter((c) => c.userId).length;
     ok(reach > 0 ? `Акция запущена — уведомили клиентов: ${reach}` : "Акция запущена");
@@ -312,7 +312,7 @@ export default function App() {
       .insert({ company_id: business.id, name: d.name.trim(), phone: d.phone.trim(), email: d.email.trim() || null })
       .select()
       .single();
-    if (error) return fail(error);
+    if (error) {fail(error); throw error;}
     setClients((prev) => [mapClient(data), ...prev]);
     ok("Клиент добавлен");
   }
@@ -325,7 +325,7 @@ export default function App() {
 
   async function addPurchase(client: Client, amount: number) {
     const { data, error } = await supabase.rpc("record_purchase", { p_client_id: client.id, p_amount: amount });
-    if (error) return fail(error);
+    if (error) {fail(error); throw error;}
     if (data?.client) setClients((prev) => prev.map((x) => (x.id === client.id ? mapClient(data.client) : x)));
     if (data?.transaction) setTransactions((prev) => [mapTransaction(data.transaction), ...prev]);
     ok(`Покупка проведена. Начислено ${Number(data?.bonus || 0).toLocaleString("ru-RU")} ₸ бонусов`);
@@ -333,7 +333,7 @@ export default function App() {
 
   async function redeemBonuses(client: Client, amount: number) {
     const { data, error } = await supabase.rpc("redeem_bonuses", { p_client_id: client.id, p_amount: amount });
-    if (error) return fail(error);
+    if (error) {fail(error); throw error;}
     if (data) setClients((prev) => prev.map((x) => (x.id === client.id ? mapClient(data) : x)));
     ok("Бонусы списаны");
   }

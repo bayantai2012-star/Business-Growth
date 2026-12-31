@@ -1,3 +1,4 @@
+import { operationsLabels } from "./operations/labels";
 import React, { useEffect, useState } from "react";
 
 const DICT: Record<string, [string, string]> = {
@@ -585,7 +586,7 @@ function fill(template: string, names: string[], values: string[]) {
 }
 
 function translateCore(core: string): string | null {
-  const hit = DICT[core];
+  const hit = DICT[core] || operationsLabels[core];
   if (hit) return lang === "en" ? hit[0] : hit[1];
   for (const p of compiled) {
     const m = core.match(p.re);

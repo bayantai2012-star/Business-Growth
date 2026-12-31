@@ -1,3 +1,4 @@
+import {PortalTools} from "../operations/Portal";
 import React, { useCallback, useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Bell, CalendarDays, CheckCheck, Coins, Gift, LogOut, Megaphone, QrCode, RefreshCw, ShoppingBag, Store } from "lucide-react";
@@ -34,14 +35,16 @@ export default function ClientPortal({ profile, onLogout, onError }: { profile: 
 
   async function markRead(id: string) {
     setData((d: any) => ({ ...d, notifications: d.notifications.map((n: any) => (n.id === id ? { ...n, is_read: true } : n)) }));
-    await supabase.from("notifications").update({ is_read: true }).eq("id", id);
+    const {error}=await supabase.from("notifications").update({ is_read: true }).eq("id", id);
+    if(error){onError(error);await load()}
   }
 
   async function markAll() {
     const ids = (data?.notifications || []).filter((n: any) => !n.is_read).map((n: any) => n.id);
     if (!ids.length) return;
     setData((d: any) => ({ ...d, notifications: d.notifications.map((n: any) => ({ ...n, is_read: true })) }));
-    await supabase.from("notifications").update({ is_read: true }).in("id", ids);
+    const {error}=await supabase.from("notifications").update({ is_read: true }).in("id", ids);
+    if(error){onError(error);await load()}
   }
 
   if (loading) return <Splash text="Загружаем ваши бонусы…" />;
@@ -118,6 +121,7 @@ export default function ClientPortal({ profile, onLogout, onError }: { profile: 
         </Modal>
       )}
 
+      <PortalTools cards={memberships} refresh={load}/>
       <div className="portal-grid">
         <section>
           <div className="section-head">

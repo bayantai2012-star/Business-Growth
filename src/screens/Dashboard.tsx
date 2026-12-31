@@ -1,3 +1,6 @@
+import {Shop} from "../operations/Shop";
+import {Help} from "../operations/Portal";
+import {ShoppingCart} from "lucide-react";
 import React, { useState } from "react";
 import {
   Bell,
@@ -63,6 +66,7 @@ interface Props {
 
 const MENU: { id: Page; title: string; subtitle: string; icon: React.ReactNode }[] = [
   { id: "dashboard", title: "Главная", subtitle: "Обзор бизнеса", icon: <LayoutDashboard size={19} /> },
+  { id: "register", title: "Касса", subtitle: "Продажи и управление", icon: <ShoppingCart size={19} /> },
   { id: "clients", title: "Клиенты", subtitle: "CRM и бонусы", icon: <Users size={19} /> },
   { id: "finances", title: "Финансы", subtitle: "Доходы и расходы", icon: <Wallet size={19} /> },
   { id: "campaigns", title: "Акции", subtitle: "Кампании и рассылки", icon: <Megaphone size={19} /> },
@@ -80,6 +84,7 @@ export default function Dashboard(props: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [clientQuery, setClientQuery] = useState("");
 
+  const [selection,select]=useState({customer:"",initial:"Касса"});
   const totalIncome = transactions.filter((t) => t.type === "income").reduce((s, t) => s + t.amount, 0);
   const totalExpense = transactions.filter((t) => t.type === "expense").reduce((s, t) => s + t.amount, 0);
   const netProfit = totalIncome - totalExpense;
@@ -87,6 +92,7 @@ export default function Dashboard(props: Props) {
   const current = MENU.find((m) => m.id === page) || MENU[0];
 
   function go(p: Page) {
+    if(p!=="register")select({customer:"",initial:"Касса"});
     if (p !== "clients") setClientQuery("");
     setPage(p);
     setMoreOpen(false);
@@ -171,10 +177,12 @@ export default function Dashboard(props: Props) {
               }}
             />
           )}
+          {page === "register" && <Shop {...selection} shop={user.id} after={actions.refresh} service={["Beauty","Fitness"].includes(user.businessType)}/>}
           {page === "clients" && (
             <ClientsView
               clients={clients}
               cashbackRate={user.cashbackRate}
+              openDesk={(c,initial)=>{select({customer:c.id,initial});go("register")}}
               onAddClient={actions.addClient}
               onDeleteClient={actions.deleteClient}
               onAddPurchase={actions.addPurchase}
@@ -207,7 +215,7 @@ export default function Dashboard(props: Props) {
           {page === "notifications" && (
             <NotificationsView notifications={notifications} onMarkRead={actions.markNotificationRead} onMarkAll={actions.markAllRead} />
           )}
-          {page === "profile" && <ProfileView user={user} onSave={actions.updateBusiness} onLogout={actions.logout} />}
+          {page === "profile" && <div className="page"><ProfileView user={user} onSave={actions.updateBusiness} onLogout={actions.logout} /><Help/></div>}
         </div>
       </div>
 

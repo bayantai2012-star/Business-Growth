@@ -20,6 +20,7 @@ export default function ClientsView({
   onDeleteClient,
   onAddPurchase,
   onRedeem,
+  openDesk,
   onShowQr,
   initialSearch = "",
 }: {
@@ -29,6 +30,7 @@ export default function ClientsView({
   onDeleteClient: (id: string) => Promise<void>;
   onAddPurchase: (c: Client, amount: number) => Promise<void>;
   onRedeem: (c: Client, amount: number) => Promise<void>;
+  openDesk:(client:Client,tab:string)=>void;
   onShowQr: () => void;
   initialSearch?: string;
 }) {
@@ -61,7 +63,7 @@ export default function ClientsView({
   }, [clients, search, filter]);
 
   useEffect(() => {
-    if (initialSearch && filtered.length === 1) setPurchaseClient(filtered[0]);
+    if (initialSearch && filtered.length === 1) openDesk(filtered[0],"Касса");
   }, []);
 
   function exportCsv() {
@@ -78,7 +80,7 @@ export default function ClientsView({
       c.lastPurchaseDate ? new Date(c.lastPurchaseDate).toLocaleDateString("ru-RU") : "",
       c.userId ? "QR" : "вручную",
     ]);
-    const csv = [head, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+    const csv = [head, ...rows].map((r) => r.map((v) => `"${String(v).replace(/^([=+@-])/, "'$1").replace(/"/g, '""')}"`).join(";")).join("\r\n");
     const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -133,7 +135,7 @@ export default function ClientsView({
               <div className="client-top">
                 <Avatar name={c.name} />
                 <div className="grow minw0">
-                  <h3 className="ellipsis">{c.name}</h3>
+                  <h3 className="ellipsis"><button type="button" style={{font:"inherit",color:"inherit"}} onClick={()=>openDesk(c,"Карточки")}>{c.name}</button></h3>
                   <div className="muted ellipsis row gap-xs">
                     <Phone size={12} /> {c.phone || "—"}
                   </div>
@@ -168,10 +170,10 @@ export default function ClientsView({
               </div>
 
               <div className="row gap">
-                <button className="btn btn-primary btn-sm grow" onClick={() => setPurchaseClient(c)}>
+                <button className="btn btn-primary btn-sm grow" onClick={() => openDesk(c,"Касса")}>
                   <Plus size={16} /> Покупка
                 </button>
-                <button className="btn btn-secondary btn-sm grow" onClick={() => setRedeemClient(c)} disabled={c.bonusesBalance <= 0}>
+                <button className="btn btn-secondary btn-sm grow" onClick={() => openDesk(c,"Касса")} disabled={c.bonusesBalance <= 0}>
                   <Coins size={16} /> Списать
                 </button>
                 <button
@@ -230,9 +232,8 @@ function AddClientModal({
         onSubmit={async (e) => {
           e.preventDefault();
           setSaving(true);
-          await onSubmit({ name, phone, email });
-          setSaving(false);
-          onClose();
+          try { await onSubmit({ name, phone, email });
+          onClose(); } catch { /* notice is displayed by App */ } finally {setSaving(false);}
         }}
       >
         <Input label="Имя" value={name} onChange={setName} placeholder="Айгерим" icon={<UserRound size={17} />} autoFocus />
@@ -288,9 +289,8 @@ function AmountModal({
           e.preventDefault();
           if (!valid) return;
           setSaving(true);
-          await onSubmit(value);
-          setSaving(false);
-          onClose();
+          try { await onSubmit(value);
+          onClose(); } catch { /* notice is displayed by App */ } finally {setSaving(false);}
         }}
       >
         <div className="amount-input">
